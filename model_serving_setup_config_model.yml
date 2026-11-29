@@ -1,0 +1,35 @@
+---
+- name: Развертывание нескольких моделей LLaMa каждая со своим конфигом
+  hosts: localhost
+  become: true
+  vars:
+    models: [qwen3.8, qwen3.6, phi4]
+      
+
+  tasks:
+    - name: Установка базового шаблонного systemd-юнита
+      ansible.builtin.template:
+        src: templates/llama@.service.j2
+        dest: /etc/systemd/system/llama@.service
+        mode: '0644'
+
+    - name: Генерация индивидуальных файлов конфигов для каждой модели
+      ansible.builtin.template:
+        src: "templates/llama_instance_{{ model }}.env.j2"
+        dest: "/etc/llama/{{ model }}.env"
+        owner: llama
+        group: llama
+        mode: '0640'
+      loop: "{{ models }}"
+      loop_control:
+        loop_var: model
+
+    - name: Перечитать конфигурацию systemd (daemon-reload)
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+
+    - name: Включить и запустить службу
+      ansible.builtin.systemd_service:
+        name: "llama@{{ models[0] }}.service"
+        enabled: true
+        state: started

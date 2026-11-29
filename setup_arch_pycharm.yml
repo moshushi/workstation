@@ -1,0 +1,13 @@
+---
+- name: Install PyCharm Community Edition
+  hosts: localhost
+  connection: local
+  become: true
+  tasks:
+
+    - name: Install PyCharm from official repository
+      community.general.pacman:
+        name:
+          - pycharm-community-edition
+        state: present
+        update_cache: yes

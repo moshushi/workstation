@@ -5,10 +5,11 @@
   become: true
 
   tasks:
-    - name: Install w3m
+    - name: Install vulkan tools
       community.general.pacman:
         name: 
           - vulkan-tools
           - mesa-utils
+          - nvtop
         state: present
         update_cache: false

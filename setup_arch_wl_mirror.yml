@@ -1,0 +1,14 @@
+---
+- name: Install jq and wl-mirror Arch LInux
+  hosts: localhost
+  connection: local
+  become: true
+
+  tasks:
+    - name: Install jq and wl-mirror
+      community.general.pacman:
+        name: 
+          - jq
+          - wl-mirror
+        state: present
+        update_cache: true

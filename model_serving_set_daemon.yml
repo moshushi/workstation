@@ -1,0 +1,66 @@
+---
+- name: Развертывание моделей
+  hosts: localhost
+  connection: local
+  become: true
+  
+  vars:
+    llama_user: llama
+    llama_group: llama
+    llama_home: /opt/llama
+    llama_models_dir: /opt/llama/models
+    # Группы для доступа к ПЗГ (video и render нужны для NVDIA/AMD)
+    gpu_groups:
+      - video
+      - render
+
+  tasks:
+    - name: Проверка существующих GPU-групп в системе
+      ansible.builtin.command: "getent group {{ item }}"
+      loop: "{{ gpu_groups }}"
+      register: group_check
+      failed_when: false
+      changed_when: false
+
+    - name: Создание основной группы llama
+      ansible.builtin.group:
+        name: "{{ llama_group }}"
+        system: true
+        state: present
+
+    - name: Создание системеного пользователя llama 
+      ansible.builtin.user:
+        name: "{{ llama_user }}"
+        group: "{{ llama_group }}"
+        # Добавляем только те GPU-группы, которые реально существуют на сервере
+        groups: "{{ group_check.results | selectattr('rc', 'equalto', 0) | map(attribute='item') | list }}"
+        append: true
+        home: "{{ llama_home }}"
+        shell: /bin/bash
+        system: true
+        create_home: true
+        state: present
+
+#     - name: Добавление пользователя в группы GPU (если они существуют)
+#       ansible.builtin.user:
+#         name: "{{ llama_user }}"
+#         group: "{{ item }}"
+#         append: true
+#       loop: "{{ gpu_groups }}"
+#       ignore_errors: true
+      
+    - name: Создание директории для хранения весов моделей
+      ansible.builtin.file:
+        path: "{{ llama_models_dir }}"
+        state: directory
+        owner: "{{ llama_user }}"
+        group: "{{ llama_group }}"
+        mode: '0750'
+
+    - name: Создание директории для конфигов моделей
+      ansible.builtin.file:
+        path: /etc/llama
+        state: directory
+        owner: llama
+        group: llama
+        mode: '0750'

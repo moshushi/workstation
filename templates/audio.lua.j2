@@ -1,0 +1,10 @@
+-- Сгенерировано Ansible для пользователя {{ ansible_user_id }}
+-- Конфигурация D-Bus и управление звуком (PipeWire / WirePlumber)
+
+exec-one = dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP
+
+-- Управление громкостью и микрофоном
+bindel = , XF86AudioRaiseVolume, exec, wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ {{ audio_volume_step }}%+
+bindel = , XF86AudioLowerVolume, exec, wpctl set-volume @DEFAULT_AUDIO_SINK@ {{ audio_volume_step }}%-
+bindl  = , XF86AudioMute, exec, wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
+bindl  = , XF86AudioMicMute, exec, wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle

@@ -1,0 +1,31 @@
+---
+- name: Install Google Chrome from Aure
+  hosts: localhost
+  connection: local
+  become: false
+  tasks:
+
+    - name: Ensure yay AUR helper is installed
+      community.general.pacman:
+        name: yay
+        state: present
+      become: true
+
+#    - name: Change mirror AUR (TUNA)
+#      ansible.builtin.command:
+#        cmd: yay --aururl https://aur.tuna.tsinghua.edu.cn --save --combined-upgrade=false
+#      changed_when: true
+
+    - name: Install AUR packages using yay
+      kewlfft.aur.aur:
+        name:
+          - llama.cpp-cuda
+        use: yay
+        state: present
+      become: true
+      become_user: aur_builder
+
+#    - name: Change mirror AUR (TUNA) to back
+#      ansible.builtin.command:
+#        cmd: yay --aururl https://aur.archlinux.org --save
+#      changed_when: true

@@ -1,0 +1,53 @@
+---
+- name: Install Visual Studio Code (MS build) from AUR on Arch Linux
+  hosts: localhost
+  connection: local
+  become: false
+
+  vars:
+    target_user: "{{ ansible_facts['env']['SUDO_USER'] | default(ansible_facts['user_id']) }}"
+    target_group: "{{ ansible_facts['user_gid'] }}"
+    aur_user: aur_builder
+
+  tasks:
+    - name: Install visual-studio-code-bin from AUR as {{ aur_user }}
+      kewlfft.aur.aur:
+        name:
+          - visual-studio-code-bin
+        use: yay
+        state: present
+      become: true
+      become_user: "{{ aur_user }}"
+
+    - name: Ensure ~/.config directory exists
+      ansible.builtin.file:
+        path: "/home/{{ target_user }}/.config"
+        state: directory
+        owner: "{{ target_user }}"
+        group: "{{ target_group }}"
+        mode: "0755"
+
+    - name: Configure VS Code flags for native Wayland
+      ansible.builtin.copy:
+        dest: "/home/{{ target_user }}/.config/code-flags.conf"
+        owner: "{{ target_user }}"
+        group: "{{ target_group }}"
+        mode: "0644"
+        content: |
+          --enable-features=UseOzonePlatform,WaylandWindowDecorations
+          --ozone-platform-hint=auto
+
+    - name: Check installed VS Code extensions
+      ansible.builtin.command: code --list-extensions
+      become: true
+      become_user: "{{ target_user }}"
+      register: vscode_extensions
+      changed_when: false
+
+    - name: Install Dev Containers extension on host
+      ansible.builtin.command: code --install-extension ms-vscode-remote.remote-containers
+      become: true
+      become_user: "{{ target_user }}"
+      when: "'ms-vscode-remote.remote-containers' not in vscode_extensions.stdout"
+      register: ext_install
+      changed_when: "'successfully installed' in ext_install.stdout"

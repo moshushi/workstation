@@ -1,0 +1,13 @@
+---
+- name: Install llama-swap-bin from AUR
+  hosts: localhost
+  connection: local
+
+  tasks:
+    - name: install llama-swap-bin from AUR
+      kewlfft.aur.aur:
+        name: llama-swap-bin
+        use: yay
+      become: true
+      become_user: aur_builder
+

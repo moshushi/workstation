@@ -1,0 +1,12 @@
+---
+- name: Install OpenCode
+  hosts: localhost
+  connection: local
+  become: true
+
+  tasks:
+    - name: Install OpenCode
+      community.general.pacman:
+        name: opencode
+        state: latest
+        update_cache: false

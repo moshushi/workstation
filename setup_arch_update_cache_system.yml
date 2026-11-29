@@ -1,0 +1,11 @@
+---
+- name: Sync base pacman and update Arch Linux
+  hosts: localhost
+  connection: local
+  become: true
+
+  tasks:
+    - name: Sync base pacman and update all package
+      community.general.pacman:
+        update_cache: true
+        upgrade: true

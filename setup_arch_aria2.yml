@@ -1,0 +1,19 @@
+---
+- name: Install and set aria2
+  hosts: localhost
+  connection: local
+  become: true
+
+  tasks:
+    - name: Update cache and install aria2
+      community.general.pacman:
+        name: aria2
+        state: present
+        update_cache: false
+
+    - name: Use aria2 how XferCommand in pacman.conf
+      ansible.builtin.lineinfile:
+        path: /etc/pacman.conf
+        regexp: '^#?XferCommand\s*='
+        line: 'XferCommand = /usr/bin/aria2c --allow-overwrite=true --continue=true --file-allocation=none --log-level=error --max-tries=2 --max-connection-per-server=4 --max-file-not-found=5 --min-split-size=5M --no-conf --remote-time=true --summary-interval=60 --timeout=5 --dir=/ --out %o %u'
+

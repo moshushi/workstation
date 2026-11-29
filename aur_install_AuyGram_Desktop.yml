@@ -1,0 +1,14 @@
+---
+- name: Install llama-swap-bin from AUR
+  hosts: localhost
+  connection: local
+
+  tasks:
+    - name: install ayugram-desktop-bin via yay
+      kewlfft.aur.aur:
+        use: yay
+        name: ayugram-desktop-bin
+        state: present
+      become: true
+      become_user: aur_builder
+

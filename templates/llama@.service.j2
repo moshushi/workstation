@@ -1,0 +1,39 @@
+[Unit]
+Description=LLaMa.cpp Server (%i)
+After=network.target nvidia-persistenced.service
+Wants=nvidia-persistenced.service
+# Автоматически останавливает любые другие запущенные модели этого шаблона, освобождая 12Гб VRAM
+Conflicts=llama@qwen3.6.service llama@qwen3.8.service llama@ph14.service
+
+[Service]
+Type=simple
+User=llama
+Group=llama
+
+SupplementaryGroups=video render
+Nice=-5
+Environment="CUDA_VISIBLE_DEVICES=0"
+
+# Подгружаем индивидуальные настройки для %i (qwen3.6, qwen3.8 или phi4)
+EnvironmentFile=/etc/llama/%i.env
+
+ExecStart=/usr/local/bin/llama-server \
+  -m ${MODEL_PATH} \
+  --alias %i \
+  -c 32768
+  -ctk q8_0 -ctv q8_0 \
+  -fa on \
+  -t 14 \
+  --host 127.0.0.1 --port 8080
+  ${MODEL_ARGS}
+
+Restart=on-failure
+RestartSec=10
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/opt/llama/models /etc/llama
+
+[Install]
+WantedBy=multi-user.target

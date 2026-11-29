@@ -1,0 +1,52 @@
+---
+- name: Установка и запуск звука (PipeWire) для Hyprland в Arch Linux
+  hosts: localhost
+  connection: local
+
+  vars:
+    hypr_config_dir: "{{ ansible_env.HOME }}/.config/hypr"
+    audio_volume_step: 5
+
+  tasks:
+    - name: Установка пакетов PipeWire, прошивок и утилит
+      become: true
+      community.general.pacman:
+        name:
+          - dbus
+          - pipewire
+          - pipewire-pulse
+          - pipewire-alsa
+          - pipewire-jack
+          - wireplumber
+          - soft-firmware
+          - alsa-ucm-conf
+          - pavucontrol
+        state: present
+        update_cache: true
+
+    - name: Генерация файла audio.lua из шаблона в ~/.config/hypr/
+      ansible.builtin.template:
+        src: templates/audio.lua.j2
+        dest: "{{ hypr_config_dir }}/audio.lua"
+        mode: "0644"
+
+    - name: Подключение audio.lua в hyprland.lua
+      ansible.builtin.lineinfile:
+        path: "{{ hypr_config_dir }}/hyprland.lua"
+        line: 'require("audio")'
+        create: true
+        mode: "0644"
+
+    - name: Включение и запуск пользовательских служб звука
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        scope: user
+        enabled: true
+        state: started
+      loop:
+        - pipewire.socket
+        - pipeweire-pulse.socket
+        - wireplumber.service
+      environment:
+        XDG_RUNTIME_DIR: "run/user/{{ ansible_user_uid }}"
+        DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user//{{ ansible_user_uid }}/bus"
