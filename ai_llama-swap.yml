@@ -1,0 +1,182 @@
+---
+- name: Развертывание и настройка llama-swap на Arch Linux
+  hosts: localhost
+  connection: local
+  vars:
+    aur_user: aur_builder
+    local_user: lis
+    aur_helper: auto # автоматически выберет paru или yay
+    llama_bin_path: /usr/local/bin/llama-server
+
+    llama_user: llama
+    llama_group: llama
+    llama_home: /opt/llama
+    models_dir: /opt/models
+    llama_swap_port: 12434
+
+    model_files:
+      - Qwen3-Coder-30B-A3B-Instruct-UD-Q4_K_XL.gguf
+      - Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf
+      - gemma-4-26B-A4B-it-qat-UD-Q4_K_XL.gguf
+      - gemma-4-12B-it-qat-UD-Q4_K_XL.gguf
+
+  tasks:
+    # --- 1. Системные группы, пользователи и каталоги ---
+    - name: Гарантировать наличие системных групп llama, video, render
+      ansible.builtin.group:
+        name: "{{ item }}"
+        system: true
+        state: present
+      loop:
+        - "{{ llama_group }}"
+        - video
+        - render
+      become: true
+
+    - name: Гарантировать наличие системного пользователя {{ llama_user }}
+      ansible.builtin.user:
+        name: "{{ llama_user }}"
+        group: "{{ llama_group }}"
+        home: "{{ llama_home }}"
+        shell: /bin/bash
+        system: true
+        create_home: true
+        state: present
+      become: true
+
+    - name: Проверить существование пути {{ models_dir }} (с учетом симлинков)
+      ansible.builtin.stat:
+        path: "{{ models_dir }}"
+        follow: true
+      register: models_dir_stat
+
+    - name: Создать каталог моделей {{ models_dir }}, если его еще нет
+      ansible.builtin.file:
+        path: "{{ models_dir }}"
+        state: directory
+        owner: "{{ llama_user }}"
+        group: "{{ llama_group }}"
+        mode: "0775"
+      when: not (models_dir_stat.stat.exists | default(false))
+      become: true
+
+    - name: Добавить основного пользователя {{ aur_user }} в группы llama, video, render
+      ansible.builtin.user:
+        name: "{{ local_user }}"
+        groups:
+          - "{{ llama_group }}"
+          - video
+          - render
+        append: true
+      become: true
+
+    # --- 2. Проверка бинарника и файлов моделей ---
+    - name: Проверить наличие бинарника llama-server
+      ansible.builtin.stat:
+        path: "{{ llama_bin_path }}"
+      register: llama_bin_stat
+      failed_when: not llama_bin_stat.stat.exists
+
+    - name: Проверить наличие всех GGUF-моделей в {{ models_dir }}
+      ansible.builtin.stat:
+        path: "{{ models_dir }}/{{ item }}"
+      loop: "{{ model_files }}"
+      register: models_stat
+
+    - name: Валидация файлов моделей
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+        fail_msg: "Файл модели не найден: {{ models_dir }}/{{ item.item }}"
+      loop: "{{ models_stat.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Выставить права на файлы моделей (664) и папки (775) для {{ llama_user }}:{{ llama_group }}
+      ansible.builtin.file:
+        path: "{{ models_dir }}/"
+        state: directory
+        owner: "{{ llama_user }}"
+        group: "{{ llama_group }}"
+        mode: "u=rwX,g=rwX,o=rX"
+        recurse: true
+        follow: true
+      become: true
+
+    # --- 3. Установка llama-swap из AUR и настройка сервиса ---
+    - name: Установить llama-swap-bin из AUR
+      kewlfft.aur.aur:
+        name: llama-swap-bin
+        use: "{{ aur_helper }}"
+        state: present
+      become: true
+      become_user: "{{ aur_user }}"
+
+    - name: Узнать пользователя, от которого запускается systemd-сервис llama-swap
+      ansible.builtin.command: systemctl show -p User --value llama-swap
+      register: llama_swap_service_user
+      changed_when: false
+      become: true
+
+    - name: Добавить пользователя сервиса llama-swap в группы llama, video и render
+      ansible.builtin.user:
+        name: "{{ llama_swap_service_user.stdout }}"
+        groups:
+          - "{{ llama_group }}"
+          - video
+          - render
+        append: true
+      when:
+        - llama_swap_service_user.stdout | length > 0
+        - llama_swap_service_user.stdout != 'root'
+      become: true
+      notify: Restart llama-swap
+
+    - name: Убедиться, что каталог /etc/llama-swap существует
+      ansible.builtin.file:
+        path: /etc/llama-swap
+        state: directory
+        owner: root
+        group: "{{ llama_swap_service_user.stdout | default('root', true) }}"
+        mode: "0755"
+      become: true
+
+    - name: Развернуть конфигурацию /etc/llama-swap/config.yaml из шаблона
+      ansible.builtin.template:
+        src: config.yaml.j2
+        dest: /etc/llama-swap/config.yaml
+        owner: root
+        group: "{{ llama_swap_service_user.stdout | default('root', true) }}"
+        mode: "0640"
+      become: true
+      notify: Restart llama-swap
+
+    - name: Включить и запустить сервис llama-swap
+      ansible.builtin.systemd:
+        name: llama-swap
+        enabled: true
+        state: started
+        daemon_reload: true
+      become: true
+
+    # --- 4. Проверка работоспособности API ---
+    - name: Подождать готовности HTTP API llama-swap на порту {{ llama_swap_port }}
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ llama_swap_port }}/v1/models"
+        method: GET
+        status_code: 200
+      register: api_check
+      retries: 10
+      delay: 2
+      until: api_check.status == 200
+
+    - name: Вывести список доступных моделей из API llama-swap
+      ansible.builtin.debug:
+        msg: "{{ api_check.json.data | map(attribute='id') | list }}"
+
+  handlers:
+    - name: Restart llama-swap
+      ansible.builtin.systemd:
+        name: llama-swap
+        state: restarted
+      become: true
