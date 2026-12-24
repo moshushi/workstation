@@ -1,0 +1,51 @@
+---
+- name: Configure zram with zstd compression on Arch Linux
+  hosts: localhost
+  connection: local
+  become: true
+
+  tasks:
+    - name: Install zram-generator
+      community.general.pacman:
+        name: zram-generator
+        state: present
+
+    - name: Configure /etc/systemd/zram-generator.conf
+      ansible.builtin.copy:
+        dest: /etc/systemd/zram-generator.conf
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [zram0]
+          zram-size = ram / 2
+          compression-algorithm = zstd
+          swap-priority = 100
+          fs-type = swap
+      notify: Restart zram0
+
+    - name: Configure sysctl parameters for zram
+      ansible.posix.sysctl:
+        name: "{{ item.key }}"
+        value: "{{ item.value }}"
+        sysctl_file: /etc/sysctl.d/99-vm-zram-parameters.conf
+        state: present
+        reload: true
+      loop:
+        - { key: "vm.swappiness", value: "180" }
+        - { key: "vm.watermark_boost_factor", value: "0" }
+        - { key: "vm.watermark_scale_factor", value: "125" }
+        - { key: "vm.page-cluster", value: "0" }
+
+    - name: Ensure systemd-zram-setup@zram0 service is started
+      ansible.builtin.systemd:
+        name: systemd-zram-setup@zram0.service
+        state: started
+        daemon_reload: true
+
+  handlers:
+    - name: Restart zram0
+      ansible.builtin.systemd:
+        name: systemd-zram-setup@zram0.service
+        state: restarted
+        daemon_reload: true

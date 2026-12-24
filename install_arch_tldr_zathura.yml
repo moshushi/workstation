@@ -1,0 +1,19 @@
+---
+- name: Установка tldr и zathura в Arch Linux
+  hosts: localhost
+  connection: local
+
+  tasks:
+    - name: Установить tealdeer и zathura
+      become: true
+      community.general.pacman:
+        name:
+          - tealdeer
+          - zathura
+          - zathura-pdf-mupdf
+        state: present
+
+    - name: Обновить локальный кэш страниц tldr для текущего пользователя
+      ansible.builtin.command:
+        cmd: tldr --update
+      changed_when: false

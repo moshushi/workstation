@@ -1,0 +1,77 @@
+---
+- name: Bootstrap Arch Linux base environment for Terminal IDE
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  become: true
+
+  vars:
+    target_user: "{{ ansible_facts['env']['SUDO_USER'] | default(ansible_facts['user_id']) }}"
+    base_packages:
+      # Оркестрация и управление тулчейнами
+      - chezmoi
+      - mise
+      - git
+      # Терминал и шрифты
+      - ttf-jetbrains-mono-nerd
+      # Окружение и сессии
+      - zsh
+      - tmux
+      - openssh
+      # Буфер обмена (Wayland)
+      - wl-clipboard
+      # Сборка нативных зависимостей и утилиты
+      - base-devel
+      - curl
+      - unzip
+
+    docker_packages:
+      - docker
+      - docker-compose
+      
+  pre_tasks:
+    - name: Verify target user is not root
+      ansible.builtin.assert:
+        that:
+          - target_user != 'root'
+        fail_msg: "target_user определился как root. Запускайте через: ansible-playbook playbook.yml -K"
+      tags: [always]
+
+  tasks:
+    - name: Update pacman package cache and upgrade system
+      community.general.pacman:
+        update_cache: true
+        upgrade: true
+      tags: [system, base]
+
+    - name: Install core terminal and development packages
+      community.general.pacman:
+        name: "{{ base_packages }}"
+        state: present
+      tags: [packages, base]
+
+    - name: Install Docker and Docker Compose
+      community.general.pacman:
+        name: "{{ docker_packages }}"
+        state: present
+      tags: [docker]
+
+    - name: Enable and start Docker service
+      ansible.builtin.systemd:
+        name: docker.service
+        enabled: true
+        state: started
+      tags: [docker]
+
+    - name: Add target user to docker group
+      ansible.builtin.user:
+        name: "{{ target_user }}"
+        groups: docker
+        append: true
+      tags: [docker]
+
+    - name: Set Zsh as default shell for target user
+      ansible.builtin.user:
+        name: "{{ target_user }}"
+        shell: /usr/bin/zsh
+      tags: [shell, base]
