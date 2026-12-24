@@ -16,8 +16,6 @@ macros:
     --port ${PORT}
     -ngl 99
     -c 32768
-    -fitt 512
-    -fitc 32768
     -ctk q8_0
     -ctv q8_0
     -fa on
@@ -34,6 +32,7 @@ models:
       ${llama_bin}
       -m ${models_dir}/{{ m.file }}
       ${common_args}
+      {{ m.fit_args | default(llama_default_fit_args) }}
       {{ m.args }}
 {% if m.aliases is defined and m.aliases | length > 0 %}
     aliases:
