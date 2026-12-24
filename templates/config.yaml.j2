@@ -28,89 +28,30 @@ macros:
     --no-webui
 
 models:
-  # 1. Основной агентский кодер (роль: coder)
-  qwen3-coder-30b:
+{% for m in llama_models %}
+  {{ m.id }}:
     cmd: >-
       ${llama_bin}
-      -m ${models_dir}/Qwen3-Coder-30B-A3B-Instruct-UD-Q4_K_XL.gguf
+      -m ${models_dir}/{{ m.file }}
       ${common_args}
-      --temp 0.7
-      --top-p 0.8
-      --top-k 20
-      --repeat-penalty 1.05
+      {{ m.args }}
+{% if m.aliases is defined and m.aliases | length > 0 %}
     aliases:
-      - "qwen3-coder"
-      - "coder"
+{% for alias in m.aliases %}
+      - "{{ alias }}"
+{% endfor %}
+{% endif %}
+{% if m.strip_params is defined and m.strip_params | length > 0 %}
     filters:
-      stripParams: "temperature, top_p, top_k, repeat_penalty"
+      stripParams: "{{ m.strip_params }}"
+{% endif %}
 
-  # 2. Архитектура, декомпозиция и аудит (роли: architect, teamlead, qa)
-  qwen3.6-architect:
-    cmd: >-
-      ${llama_bin}
-      -m ${models_dir}/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf
-      ${common_args}
-      --temp 0.2
-      --top-p 0.95
-      --top-k 20
-    aliases:
-      - "qwen3.6"
-      - "architect"
-    filters:
-      stripParams: "temperature, top_p, top_k"
-
-  # 3. Продуктовая аналитика и диалог (роли: researcher, pm, grillme)
-  gemma4-26b-analyst:
-    cmd: >-
-      ${llama_bin}
-      -m ${models_dir}/gemma-4-26B-A4B-it-qat-UD-Q4_K_XL.gguf
-      ${common_args}
-      --temp 0.7
-      --top-p 0.95
-      --top-k 64
-    aliases:
-      - "gemma4-26b"
-      - "analyst"
-    filters:
-      stripParams: "temperature, top_p, top_k"
-
-  # 4. Быстрые тесты и DevOps целиком в VRAM (роли: py-qa, sdet-qa, DevOps)
-  gemma4-12b-fast:
-    cmd: >-
-      ${llama_bin}
-      -m ${models_dir}/gemma-4-12B-it-qat-UD-Q4_K_XL.gguf
-      ${common_args}
-      --temp 0.2
-      --top-p 0.9
-      --top-k 64
-    aliases:
-      - "gemma4-12b"
-      - "fast"
-    filters:
-      stripParams: "temperature, top_p, top_k"
-
-  josiefied-qwen3-30b:
-    cmd: >-
-      ${llama_bin}
-      -m ${models_dir}/Josiefied-Qwen3-30B-A3B-abliterated-v2.Q4_K_M.gguf
-      ${common_args}
-      --temp 0.6
-      --top-p 0.95
-      --top-k 20
-      --min-p 0.0
-    aliases:
-      - "josiefied-30b"
-      - "uncensored"
-    filters:
-      stripParams: "temperature, top_p, top_k, min_p"
-
+{% endfor %}
 groups:
   local-vram-12gb:
     swap: true
     exclusive: true
     members:
-      - "qwen3-coder-30b"
-      - "qwen3.6-architect"
-      - "gemma4-26b-analyst"
-      - "gemma4-12b-fast"
-      - "josiefied-qwen3-30b"
+{% for m in llama_models %}
+      - "{{ m.id }}"
+{% endfor %}

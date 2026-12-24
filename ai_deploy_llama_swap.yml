@@ -14,18 +14,19 @@
     models_dir: /opt/models
     llama_swap_port: 8080
 
-    model_files:
-      - Qwen3-Coder-30B-A3B-Instruct-UD-Q4_K_XL.gguf
-      - Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf
-      - gemma-4-26B-A4B-it-qat-UD-Q4_K_XL.gguf
-      - gemma-4-12B-it-qat-UD-Q4_K_XL.gguf
-      - Josiefied-Qwen3-30B-A3B-abliterated-v2.Q4_K_M.gguf
-
   tasks:
+    # --- 0. Проверка наличия описания моделей ---
+    - name: Проверить, что список llama_models задан в переменных
+      ansible.builtin.assert:
+        that:
+          - llama_models is defined
+          - llama_models | length > 0
+        fail_msg: "Переменная llama_models не задана или пуста! Проверьте group_vars/all.yml или inventory."
+
     # --- 1. Определение локального пользователя и настройка групп/пользователей ---
     - name: Определить текущего непривилегированного пользователя из Ansible facts
       ansible.builtin.set_fact:
-        resolved_local_user: "{{ lookup('env', 'SUDO_USER') if (ansible_user_id == 'root' and lookup('env', 'SUDO_USER') | length > 0) else ansible_user_id }}"
+        resolved_local_user: "{{ lookup('env', 'SUDO_USER') if (ansible_facts['user_id'] == 'root' and lookup('env', 'SUDO_USER') | length > 0) else ansible_facts['user_id'] }}"
 
     - name: Гарантировать наличие пакета acl (требуется для ansible.posix.acl)
       community.general.pacman:
@@ -139,18 +140,20 @@
 
     - name: Проверить наличие всех GGUF-моделей в {{ real_models_dir }}
       ansible.builtin.stat:
-        path: "{{ real_models_dir }}/{{ item }}"
-      loop: "{{ model_files }}"
+        path: "{{ real_models_dir }}/{{ item.file }}"
+      loop: "{{ llama_models }}"
+      loop_control:
+        label: "{{ item.file }}"
       register: models_stat
 
     - name: Валидация файлов моделей
       ansible.builtin.assert:
         that:
           - item.stat.exists
-        fail_msg: "Файл модели не найден: {{ real_models_dir }}/{{ item.item }}"
+        fail_msg: "Файл модели не найден: {{ real_models_dir }}/{{ item.item.file }}"
       loop: "{{ models_stat.results }}"
       loop_control:
-        label: "{{ item.item }}"
+        label: "{{ item.item.file }}"
 
     - name: Определить текущего владельца целевого каталога
       ansible.builtin.stat:
@@ -225,6 +228,7 @@
           User={{ llama_user }}
           Group={{ llama_group }}
           ProtectHome=read-only
+          PrivateDevices=no
           ExecStart=
           ExecStart=/usr/bin/llama-swap -config /etc/llama-swap/config.yaml -watch-config -listen 127.0.0.1:{{ llama_swap_port }}
       become: true
