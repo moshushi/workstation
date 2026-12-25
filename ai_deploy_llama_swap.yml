@@ -199,7 +199,7 @@
 
     - name: Развернуть конфигурацию /etc/llama-swap/config.yaml из шаблона
       ansible.builtin.template:
-        src: config.yaml.j2
+        src: llama_swap_config.yaml.j2
         dest: /etc/llama-swap/config.yaml
         owner: root
         group: "{{ llama_group }}"

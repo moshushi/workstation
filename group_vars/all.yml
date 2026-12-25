@@ -1,13 +1,15 @@
 # group_vars/all.yml
-llama_default_fit_args: "-fitt 512 -fitc 32768"
+llama_default_fit_mode: "-cmoe --moe-cache-fit"
+llama_default_fit_ctx: 32768
 
 llama_models:
   - id: qwen4-35b
-    file: Qwen4-35B-A3B-UD-IQ3_XXS.gguf
-    fit_args: "--moe-cache-fit -fitt 512"
+    file: UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf
+    fit_ctx: 16384
     args: "--temp 0.6 --top-p 0.95 --top-k 20"
     aliases:
       - qwen4
+      - coder
     strip_params: "temperature, top_p, top_k"
 
   - id: qwen3-coder-30b
@@ -15,7 +17,7 @@ llama_models:
     args: "--temp 0.7 --top-p 0.8 --top-k 20 --repeat-penalty 1.05"
     aliases:
       - qwen3-coder
-      - coder
+      - coder2
     strip_params: "temperature, top_p, top_k, repeat_penalty"
 
   - id: qwen3.6-architect
@@ -37,6 +39,7 @@ llama_models:
   - id: gemma4-12b-fast
     file: gemma-4-12B-it-qat-UD-Q4_K_XL.gguf
     args: "--temp 0.2 --top-p 0.9 --top-k 64"
+    fit_mode: "--fit on -lm none"
     aliases:
       - gemma4-12b
       - fast

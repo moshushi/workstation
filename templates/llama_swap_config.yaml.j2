@@ -2,7 +2,7 @@
 # Managed by Ansible
 
 healthCheckTimeout: 300
-globalTTL: 900
+globalTTL: 3600
 startPort: 10001
 includeAliasesInList: true
 sendLoadingState: true
@@ -14,14 +14,13 @@ macros:
   common_args: >-
     --host 127.0.0.1
     --port ${PORT}
-    -ngl 99
-    -c 32768
+    --fit-target 512
     -ctk q8_0
     -ctv q8_0
     -fa on
-    -t 12
+    -t 14
     -tb 14
-    --no-mmap
+    -ub 512
     --jinja
     --no-webui
 
@@ -32,7 +31,8 @@ models:
       ${llama_bin}
       -m ${models_dir}/{{ m.file }}
       ${common_args}
-      {{ m.fit_args | default(llama_default_fit_args) }}
+      {{ m.fit_mode | default(llama_default_fit_mode) }}
+      --fit-ctx {{ m.fit_ctx | default(llama_default_fit_ctx) }}
       {{ m.args }}
 {% if m.aliases is defined and m.aliases | length > 0 %}
     aliases:
