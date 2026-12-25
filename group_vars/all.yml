@@ -1,5 +1,4 @@
 # group_vars/all.yml
-llama_default_fit_mode: "-cmoe --moe-cache-fit"
 llama_default_fit_ctx: 32768
 
 llama_models:
@@ -39,7 +38,6 @@ llama_models:
   - id: gemma4-12b-fast
     file: gemma-4-12B-it-qat-UD-Q4_K_XL.gguf
     args: "--temp 0.2 --top-p 0.9 --top-k 64"
-    fit_mode: "--fit on -lm none"
     aliases:
       - gemma4-12b
       - fast
