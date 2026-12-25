@@ -11,6 +11,9 @@
     llama_install_prefix: /usr/local
     llama_repo_url: https://github.com/ggml-org/llama.cpp.git
     llama_repo_branch: master
+    llama_cuda_arch: "86"
+    llama_build_jobs: 8
+    force_rebuild: false
 
   tasks:
     - name: Установить зависимости для сборки и ccache
@@ -30,6 +33,12 @@
         shell: /bin/bash
         create_home: true
 
+    - name: Очистить кэш сборки при принудительной пересборке (force_rebuild)
+      ansible.builtin.file:
+        path: "{{ llama_build_dir }}"
+        state: absent
+      when: force_rebuild | bool
+
     - name: Клонировать или обновить репозиторий llama.cpp
       ansible.builtin.git:
         repo: "{{ llama_repo_url }}"
@@ -39,26 +48,37 @@
       become_user: "{{ llama_build_user }}"
       register: llama_git_repo
 
-    - name: Сконфигурировать сборку CMake с поддержкой CUDA
+    - name: Сконфигурировать сборку CMake под RTX 3060 (sm_86) и Xeon (AVX2) c поддержкой CUDA
       ansible.builtin.command:
         cmd: >
           cmake -B {{ llama_build_dir }} -S {{ llama_src_dir }}
-          -DGGML_CUDA=ON
-          -DGGML_NATIVE=ON
-          -DGGML_CCACHE=ON
           -DCMAKE_BUILD_TYPE=Release
           -DCMAKE_INSTALL_PREFIX={{ llama_install_prefix }}
+          -DCUDAToolkit_ROOT=/opt/cuda
+          -DGGML_CUDA=ON
+          -DCMAKE_CUDA_ARCHITECTURES={{ llama_cuda_arch }}
+          -DGGML_CUDA_FA_ALL_QUANTS=ON
+          -DGGML_CUDA_GRAPHS=ON
+          -DGGML_NATIVE=ON
+          -DGGML_AVX2=ON
+          -DGGML_FMA=ON
+          -DGGML_LTO=ON
+          -DGGML_CCACHE=ON
+          -DCMAKE_CUDA_FLAGS="-allow-unsupported-compiler"
+      environment:
+        PATH: "/opt/cuda/bin:{{ ansible_facts['env']['PATH'] }}"
+        CUDA_PATH: "/opt/cuda"
       become_user: "{{ llama_build_user }}"
-      when: llama_git_repo.changed or not ansible_check_mode
+      when: llama_git_repo.changed or (force_rebuild | bool)
 
-    - name: Скомпилировать llama.cpp (используя все ядра CPU)
+    - name: Скомпилировать llama.cpp (ограничение {{ llama_build_jobs }} потоков для защиты 32 ГБ RAM)
       ansible.builtin.command:
         cmd: >
           cmake --build {{ llama_build_dir }}
           --config Release
-          -j {{ ansible_processor_vcpus | default(4) }}
+          -j {{ llama_build_jobs }}
       become_user: "{{ llama_build_user }}"
-      when: llama_git_repo.changed
+      when: llama_git_repo.changed or (force_rebuild | bool)
       notify:
         - Установить llama.cpp в систему
         - Перезапустить llama-swap
@@ -73,12 +93,11 @@
 
     - name: Вывести итоговую версию сборки
       ansible.builtin.debug:
-        msg: "{{ llama_version_out.stdout_lines }}"
+        msg: "{{ llama_version_out.stdout_lines + llama_version_out.stderr_lines }}"
 
   handlers:
     - name: Установить llama.cpp в систему
-      ansible.builtin.command:
-        cmd: "cmake --install {{ llama_build_dir }}"
+      ansible.builtin.shell: "cmake --install {{ llama_build_dir }} && ldconfig"
 
     - name: Перезапустить llama-swap
       ansible.builtin.systemd:

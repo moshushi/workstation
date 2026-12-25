@@ -1,0 +1,12 @@
+---
+- name: Install hyprpaper
+  hosts: localhost
+  connection: local
+  become: true
+
+  tasks:
+    - name: Install hyprpaper
+      community.general.pacman:
+        name: hyprpaper
+        state: present
+        update_cache: false

@@ -32,9 +32,9 @@
         state: present
         reload: true
       loop:
-        - { key: "vm.swappiness", value: "180" }
+        - { key: "vm.swappiness", value: "20" }
         - { key: "vm.watermark_boost_factor", value: "0" }
-        - { key: "vm.watermark_scale_factor", value: "125" }
+        - { key: "vm.watermark_scale_factor", value: "50" }
         - { key: "vm.page-cluster", value: "0" }
 
     - name: Ensure systemd-zram-setup@zram0 service is started
