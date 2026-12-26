@@ -11,6 +11,23 @@ llama_models:
       - coder
     strip_params: "temperature, top_p, top_k"
 
+  - id: qwen4-ocr
+    file: UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf
+    fit_ctx: 8192
+    args: >-
+      --mmproj ${models_dir}/mmproj-BF16.gguf
+      --image-min-tokens 1024
+      --image-max-tokens 4096
+      --reasoning off
+      --temp 0.0
+      --top-p 0.1
+      --top-k 1
+      --presence-penalty 0.0
+    aliases:
+      - ocr
+      - vision
+    strip_params: "temperature, top_p, top_k, presence_penalty"
+
   - id: qwen3-coder-30b
     file: Qwen3-Coder-30B-A3B-Instruct-UD-Q4_K_XL.gguf
     args: "--temp 0.7 --top-p 0.8 --top-k 20 --repeat-penalty 1.05"
