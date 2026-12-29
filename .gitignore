@@ -41,3 +41,6 @@ local_test
 
 # localhost
 host_vars/localhost.yml
+
+# Harness session
+session*.md

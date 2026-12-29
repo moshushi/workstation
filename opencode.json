@@ -1,0 +1,60 @@
+{
+  "$schema": "https://opencode.ai",
+  "permissions": [
+    {
+      "action": "read",
+      "resource": "**/*",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "**/*vault*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "**/*secret*",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "**/*",
+      "effect": "ask"
+    },
+    {
+      "action": "bash",
+      "resource": "ansible-playbook *--syntax-check*",
+      "effect": "allow"
+    },
+    {
+      "action": "bash",
+      "resource": "ansible-playbook *--check*",
+      "effect": "allow"
+    },
+    {
+      "action": "bash",
+      "resource": "ansible-lint*",
+      "effect": "allow"
+    },
+    {
+      "action": "bash",
+      "resource": "git status*",
+      "effect": "allow"
+    },
+    {
+      "action": "bash",
+      "resource": "git diff*",
+      "effect": "allow"
+    },
+    {
+      "action": "bash",
+      "resource": "ansible-playbook*",
+      "effect": "ask"
+    },
+    {
+      "action": "bash",
+      "resource": "*",
+      "effect": "ask"
+    }
+  ]
+}
