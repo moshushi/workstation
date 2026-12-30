@@ -1,29 +1,60 @@
 ---
-- name: Установка betelgeuse из AUR
+- name: Установка и настройка Betelgeuse на Arch Linux
   hosts: localhost
   connection: local
   gather_facts: true
 
   vars:
-    aur_user: aur_builder
-    aur_helper: auto
-    target_pkg: betelgeuse
+    betelgeuse_install_dir: /opt/betelgeuse
+    betelgeuse_bin: "{{ betelgeuse_install_dir }}/bin/betelgeuse"
+    betelgeuse_installer_url: https://github.com/Betelgeuse-AI/Betelgeuse/releases/latest/download/install.sh
+    betelgeuse_version: "" # оставьте пустым для latest или укажите, например, "0.10.1"
+    betelgeuse_force_reinstall: false
 
   tasks:
-    - name: Определить текущего непривилегированного пользователя
-      ansible.builtin.set_fact:
-        resolved_local_user: "{{ lookup('env', 'SUDO_USER') if (ansible_facts['user_id'] == 'root' and lookup('env', 'SUDO_USER') | length > 0) else (pc_user | default(ansible_facts['user_id'])) }}"
+    - name: Проверить наличие установленного бинарника {{ betelgeuse_bin }}
+      ansible.builtin.stat:
+        path: "{{ betelgeuse_bin }}"
+      register: betelgeuse_bin_stat
 
-    - name: Установить betelgeuse из AUR
-      kewlfft.aur.aur:
-        name: "{{ target_pkg }}"
-        use: "{{ aur_helper }}"
-        state: present
+    - name: Скачать официальный установщик Betelgeuse во временный файл
+      ansible.builtin.get_url:
+        url: "{{ betelgeuse_installer_url }}"
+        dest: /tmp/betelgeuse-install.sh
+        mode: "0700"
+        force: true
+      when: not betelgeuse_bin_stat.stat.exists or (betelgeuse_force_reinstall | bool)
       become: true
-      become_user: "{{ aur_user }}"
 
-    - name: Проверить установленную версию
-      ansible.builtin.command: betelgeuse --version
+    - name: Выполнить изолированную установку Betelgeuse в {{ betelgeuse_install_dir }}
+      ansible.builtin.command:
+        cmd: >-
+          sh /tmp/betelgeuse-install.sh
+          --install-dir {{ betelgeuse_install_dir }}
+          --backend cuda13
+          {{ '--version ' + betelgeuse_version if betelgeuse_version | length > 0 else '' }}
+      when: not betelgeuse_bin_stat.stat.exists or (betelgeuse_force_reinstall | bool)
+      register: betelgeuse_install_out
+      changed_when: betelgeuse_install_out.rc == 0
+      become: true
+
+    - name: Удалить временный скрипт установщика
+      ansible.builtin.file:
+        path: /tmp/betelgeuse-install.sh
+        state: absent
+      become: true
+
+    - name: Гарантировать права на чтение и запуск для {{ betelgeuse_install_dir }} (защита от записи)
+      ansible.builtin.file:
+        path: "{{ betelgeuse_install_dir }}"
+        owner: root
+        group: root
+        mode: "u=rwX,g=rX,o=rX"
+        recurse: true
+      become: true
+
+    - name: Проверить установленную версию Betelgeuse
+      ansible.builtin.command: "{{ betelgeuse_bin }} --version"
       register: version_out
       changed_when: false
 

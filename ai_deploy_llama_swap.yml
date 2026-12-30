@@ -7,7 +7,7 @@
     aur_user: aur_builder
     aur_helper: auto # автоматически выберет paru или yay
     llama_bin_path: /usr/local/bin/llama-server
-
+    betelgeuse_bin_path: /opt/betelgeuse/bin/bel-server
     llama_user: llama
     llama_group: llama
     llama_home: /opt/llama
@@ -229,6 +229,7 @@
           Group={{ llama_group }}
           ProtectHome=read-only
           PrivateDevices=no
+          Environment="PATH=/opt/betelgeuse/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin"
           ExecStart=
           ExecStart=/usr/bin/llama-swap -config /etc/llama-swap/config.yaml -watch-config -listen 127.0.0.1:{{ llama_swap_port }}
       become: true

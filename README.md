@@ -1,16 +1,16 @@
-## ai_betelgeuse.yml
-Установка и настройка betelgeuse из AUR
+## ai_install_betelgeuse.yml
+Изолированная установка движка инференса Betelgeuse из официального релиза GitHub в `/opt/betelgeuse`.
 
 **Переменные:**
-- `target_pkg`: betelgeuse
-- `aur_user`: aur_builder
-- `aur_helper`: auto
+- `betelgeuse_install_dir`: `/opt/betelgeuse`
+- `betelgeuse_version`: `""` (по умолчанию `latest`, можно зафиксировать конкретный тег, например `"0.10.1"`)
+- `betelgeuse_force_reinstall`: `false`
 
 **Команды запуска:**
 ```bash
 # Пробный прогон (dry-run)
-ansible-playbook ai_betelgeuse.yml --check --diff -K
+ansible-playbook ai_install_betelgeuse.yml --check --diff -K
 
 # Применение изменений
-ansible-playbook ai_betelgeuse.yml -K
+ansible-playbook ai_install_betelgeuse.yml -K
 ```

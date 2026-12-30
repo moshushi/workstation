@@ -10,6 +10,7 @@ logLevel: info
 
 macros:
   llama_bin: "{{ llama_bin_path }}"
+  betelgeuse_bin: "{{ betelgeuse_bin_path }}"
   models_dir: "{{ models_dir }}"
   common_args: >-
     --host 127.0.0.1
@@ -26,16 +27,38 @@ macros:
     -ub 512
     --jinja
     --no-ui
+  betelgeuse_args: >-
+    --host 127.0.0.1
+    --port ${PORT}
+    --fit on
+    --fit-target 1024
+    --load-mode none
+    -np 1
+    -fa on
+    -t 14
+    -tb 14
+    -ub 512
+    --jinja
+    --no-ui
 
 models:
 {% for m in llama_models %}
   {{ m.id }}:
+{% if (m.backend | default('llama')) == 'betelgeuse' %}
+    cmd: >-
+      ${betelgeuse_bin}
+      -m ${models_dir}/{{ m.file }}
+      ${betelgeuse_args}
+      --fit-ctx {{ m.fit_ctx | default(llama_default_fit_ctx) }}
+      {{ m.args }}
+{% else %}
     cmd: >-
       ${llama_bin}
       -m ${models_dir}/{{ m.file }}
       ${common_args}
       --fit-ctx {{ m.fit_ctx | default(llama_default_fit_ctx) }}
       {{ m.args }}
+{% endif %}
 {% if m.aliases is defined and m.aliases | length > 0 %}
     aliases:
 {% for alias in m.aliases %}
