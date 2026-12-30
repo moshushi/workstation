@@ -1,4 +1,3 @@
----
 - name: Установка и настройка herdr на Arch Linux
   hosts: localhost
   connection: local
@@ -8,12 +7,9 @@
     aur_user: aur_builder
     aur_helper: auto
     target_pkg: herdr-bin
+    local_user: "{{ pc_user | default(lookup('env', 'SUDO_USER')) | default(ansible_facts['user_id'], true) }}"
 
   tasks:
-    - name: Определить текущего непривилегированного пользователя
-      ansible.builtin.set_fact:
-        resolved_local_user: "{{ lookup('env', 'SUDO_USER') if (ansible_facts['user_id'] == 'root' and lookup('env', 'SUDO_USER') | length > 0) else (pc_user | default(ansible_facts['user_id'])) }}"
-
     - name: Установить {{ target_pkg }} из AUR
       kewlfft.aur.aur:
         name: "{{ target_pkg }}"
@@ -22,29 +18,39 @@
       become: true
       become_user: "{{ aur_user }}"
 
-    - name: Проверить статус интеграции herdr с opencode
-      ansible.builtin.command: herdr integration status
-      become: true
-      become_user: "{{ resolved_local_user }}"
-      register: herdr_status
+    - name: Проверить наличие директории конфигурации OpenCode
+      ansible.builtin.stat:
+        path: "/home/{{ local_user }}/.config/opencode"
+      register: opencode_dir
+
+    - name: Настроить интеграцию herdr с opencode
+      when: opencode_dir.stat.exists
+      become: "{{ ansible_facts['user_id'] != local_user }}"
+      become_user: "{{ local_user }}"
+      block:
+        - name: Проверить текущий статус интеграции
+          ansible.builtin.command: herdr integration status
+          register: herdr_status_before
+          changed_when: false
+
+        - name: Установить плагин интеграции opencode
+          ansible.builtin.command: herdr integration install opencode
+          when: "'opencode: current' not in herdr_status_before.stdout"
+          register: herdr_install_out
+          changed_when: herdr_install_out.rc == 0
+
+    - name: Получить актуальную версию и статус интеграции
+      ansible.builtin.command: "{{ item }}"
+      loop:
+        - herdr --version
+        - herdr integration status
+      become: "{{ ansible_facts['user_id'] != local_user }}"
+      become_user: "{{ local_user }}"
+      register: final_check
       changed_when: false
-      failed_when: false
 
-    - name: Настроить интеграцию herdr с opencode для текущего пользователя
-      ansible.builtin.command: herdr integration install opencode
-      become: true
-      become_user: "{{ resolved_local_user }}"
-      when: "'opencode: current' not in (herdr_status.stdout | default(''))"
-      register: herdr_install_out
-      changed_when: herdr_install_out.rc == 0
-
-    - name: Проверить установленную версию herdr
-      ansible.builtin.command: herdr --version
-      register: version_out
-      changed_when: false
-
-    - name: Вывести итоговую версию и статус интеграции
+    - name: Вывести итоговую информацию
       ansible.builtin.debug:
         msg:
-          - "Версия: {{ version_out.stdout }}"
-          - "Интеграция: {{ herdr_status.stdout_lines | default(['установлена']) }}"
+          - "Версия: {{ final_check.results[0].stdout }}"
+          - "Интеграция: {{ final_check.results[1].stdout_lines }}"
