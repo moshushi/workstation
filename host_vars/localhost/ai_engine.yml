@@ -1,0 +1,24 @@
+---
+# host_vars/localhost/ai_engine.yml
+# Этап 1: Настройка движков (llama-server / bel-server) и аппаратных параметров
+
+# Бинарники, пути и порт сервиса
+llama_bin_path: /usr/local/bin/llama-server
+betelgeuse_bin_path: /opt/betelgeuse/bin/bel-server
+models_dir: /opt/models
+llama_swap_port: 8080
+
+# Общие параметры производительности (llama-server + bel-server)
+engine_threads: 14 # Физические ядра Xeon E5-2680 v4 (генерация токенов)
+engine_threads_batch: 28 # Все потоки HT (максимальная скорость чтения промпта)
+engine_ubatch_size: 512 # Размер физического микробатча
+engine_kv_cache_type: q8_0 # Квантование K и V кэша в VRAM
+engine_flash_attn: "on" # Flash Attention (CUDA sm_86)
+engine_parallel_slots: 1 # 1 слот = весь контекст и VRAM отданы одному запросу
+engine_load_mode: "mmap" # Быстрый маппинг с NVMe без переполнения 31 ГБ RAM
+
+# Специфичные параметры llama-server
+llama_fit_target_mib: 512 # Оставляем 512 МиБ запаса в VRAM под графику и буферы
+
+# Специфичные параметры bel-server (Betelgeuse)
+betelgeuse_ngl: 99 # Выгружать все не-MoE слои и attention в VRAM

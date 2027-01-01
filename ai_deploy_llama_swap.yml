@@ -1,32 +1,41 @@
 ---
 - name: Развертывание и настройка llama-swap на Arch Linux
-  hosts: localhost
-  connection: local
+  hosts: "{{ target | default('localhost') }}"
   gather_facts: true
   vars:
-    aur_user: aur_builder
     aur_helper: auto # автоматически выберет paru или yay
-    llama_bin_path: /usr/local/bin/llama-server
-    betelgeuse_bin_path: /opt/betelgeuse/bin/bel-server
     llama_user: llama
     llama_group: llama
     llama_home: /opt/llama
-    models_dir: /opt/models
-    llama_swap_port: 8080
 
   tasks:
-    # --- 0. Проверка наличия описания моделей ---
-    - name: Проверить, что список llama_models задан в переменных
+    # --- 0. Проверка наличия переменных и валидация профилей ---
+    - name: Проверить, что переменные движков и моделей загружены для {{ inventory_hostname }}
       ansible.builtin.assert:
         that:
           - llama_models is defined
           - llama_models | length > 0
-        fail_msg: "Переменная llama_models не задана или пуста! Проверьте group_vars/all.yml или inventory."
+          - llama_bin_path is defined
+          - models_dir is defined
+          - llama_swap_port is defined
+        fail_msg: "Переменные AI-движков и моделей не найдены в host_vars/{{ inventory_hostname }}/!"
+
+    - name: Проверить корректность указанных профилей сэмплирования у моделей
+      ansible.builtin.assert:
+        that:
+          - item.profile not in ['']
+          - model_profiles is defined
+          - item.profile in model_profiles
+        fail_msg: "Профиль '{{ item.profile }}' для модели '{{ item.id }}' не найден в model_profiles!"
+      loop: "{{ llama_models }}"
+      loop_control:
+        label: "{{ item.id }}"
+      when: item.profile is defined
 
     # --- 1. Определение локального пользователя и настройка групп/пользователей ---
-    - name: Определить текущего непривилегированного пользователя из Ansible facts
+    - name: Определить текущего непривилегированного пользователя
       ansible.builtin.set_fact:
-        resolved_local_user: "{{ lookup('env', 'SUDO_USER') if (ansible_facts['user_id'] == 'root' and lookup('env', 'SUDO_USER') | length > 0) else ansible_facts['user_id'] }}"
+        resolved_local_user: "{{ pc_user | default(lookup('env', 'SUDO_USER') if (ansible_facts['user_id'] == 'root' and lookup('env', 'SUDO_USER') | length > 0) else ansible_facts['user_id']) }}"
 
     - name: Гарантировать наличие пакета acl (требуется для ansible.posix.acl)
       community.general.pacman:
@@ -131,29 +140,47 @@
         - llama_user != 'root'
       become: true
 
-    # --- 4. Проверка бинарника, моделей и выставление прав ---
+    # --- 4. Проверка бинарников, моделей и выставление прав ---
     - name: Проверить наличие бинарника llama-server
       ansible.builtin.stat:
         path: "{{ llama_bin_path }}"
       register: llama_bin_stat
       failed_when: not llama_bin_stat.stat.exists
 
-    - name: Проверить наличие всех GGUF-моделей в {{ real_models_dir }}
+    - name: Проверить наличие бинарника bel-server (если используется)
       ansible.builtin.stat:
-        path: "{{ real_models_dir }}/{{ item.file }}"
-      loop: "{{ llama_models }}"
+        path: "{{ betelgeuse_bin_path }}"
+      register: betelgeuse_bin_stat
+      failed_when: not betelgeuse_bin_stat.stat.exists
+      when: llama_models | selectattr('backend', 'defined') | selectattr('backend', 'equalto', 'betelgeuse') | list | length > 0
+
+    - name: Собрать список всех уникальных GGUF-файлов (основных, draft и mmproj)
+      ansible.builtin.set_fact:
+        all_required_gguf_files: >-
+          {{
+            (
+              llama_models | map(attribute='file') | list +
+              llama_models | selectattr('draft_file', 'defined') | map(attribute='draft_file') | list +
+              llama_models | selectattr('mmproj_file', 'defined') | map(attribute='mmproj_file') | list
+            ) | unique
+          }}
+
+    - name: Проверить наличие всех GGUF-файлов в {{ real_models_dir }}
+      ansible.builtin.stat:
+        path: "{{ real_models_dir }}/{{ item }}"
+      loop: "{{ all_required_gguf_files }}"
       loop_control:
-        label: "{{ item.file }}"
+        label: "{{ item }}"
       register: models_stat
 
-    - name: Валидация файлов моделей
+    - name: Валидация наличия всех GGUF-файлов
       ansible.builtin.assert:
         that:
           - item.stat.exists
-        fail_msg: "Файл модели не найден: {{ real_models_dir }}/{{ item.item.file }}"
+        fail_msg: "Файл модели/адаптера не найден: {{ real_models_dir }}/{{ item.item }}"
       loop: "{{ models_stat.results }}"
       loop_control:
-        label: "{{ item.item.file }}"
+        label: "{{ item.item }}"
 
     - name: Определить текущего владельца целевого каталога
       ansible.builtin.stat:
@@ -229,7 +256,7 @@
           Group={{ llama_group }}
           ProtectHome=read-only
           PrivateDevices=no
-          Environment="PATH=/opt/betelgeuse/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin"
+          Environment="PATH={{ betelgeuse_bin_path | dirname }}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin"
           ExecStart=
           ExecStart=/usr/bin/llama-swap -config /etc/llama-swap/config.yaml -watch-config -listen 127.0.0.1:{{ llama_swap_port }}
       become: true

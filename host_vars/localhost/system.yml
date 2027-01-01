@@ -1,0 +1,5 @@
+# group_vars/all.yml
+pc_user: lis
+git_user: moshushi
+git_user_email: moshushi@gmail.com
+aur_user: aur_builder

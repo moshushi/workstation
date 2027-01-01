@@ -1,0 +1,118 @@
+---
+# host_vars/localhost/ai_models.yml
+# Этап 2: Модели, пресеты (профили сэмплирования) и ускорители генерации
+
+model_default_ctx: 32768
+
+# Переиспользуемые профили температур и сэмплирования
+model_profiles:
+  deterministic:
+    args: "--temp 0.0 --top-p 0.1 --top-k 1 --presence-penalty 0.0"
+    strip_params: "temperature, top_p, top_k, presence_penalty"
+  architect:
+    args: "--temp 0.2 --top-p 0.95 --top-k 20"
+    strip_params: "temperature, top_p, top_k"
+  balanced:
+    args: "--temp 0.6 --top-p 0.95 --top-k 20"
+    strip_params: "temperature, top_p, top_k"
+  coder_qwen3:
+    args: "--temp 0.7 --top-p 0.8 --top-k 20 --repeat-penalty 1.05"
+    strip_params: "temperature, top_p, top_k, repeat_penalty"
+  qwen3_minp:
+    args: "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0.0"
+    strip_params: "temperature, top_p, top_k, min_p"
+  gemma_general:
+    args: "--temp 0.7 --top-p 0.95 --top-k 64"
+    strip_params: "temperature, top_p, top_k"
+  gemma_strict:
+    args: "--temp 0.2 --top-p 0.9 --top-k 64"
+    strip_params: "temperature, top_p, top_k"
+
+llama_models:
+  # --- Семейство Qwen4-35B-A3B (MoE + DFlash2) ---
+  - id: qwen4-35b
+    file: UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf
+    ctx: 16384
+    profile: balanced
+    draft_file: draft/Qwen4-35B-A3B-DFlash2-MXFP4.gguf
+    args: "--spec-type draft-dflash2"
+    aliases:
+      - qwen4
+
+  - id: qwen4-35b-betelgeuse
+    backend: betelgeuse
+    file: UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf
+    ctx: 16384
+    profile: balanced
+    draft_file: draft/Qwen4-35B-A3B-DFlash2-MXFP4.gguf
+    args: "-cmoe --moe-cache-mib 6500 --spec-type draft-dflash2"
+    aliases:
+      - qwen4-bg
+
+  - id: qwen4-ocr
+    file: UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf
+    ctx: 8192
+    profile: deterministic
+    mmproj_file: mmproj-BF16.gguf
+    args: "--image-min-tokens 1024 --image-max-tokens 4096 --reasoning off"
+    aliases:
+      - ocr
+      - vision
+
+  # --- Семейство Qwen3 / Qwen3.6 (MoE) ---
+  - id: qwen3.6-architect
+    file: Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf
+    profile: architect
+    aliases:
+      - qwen3.6
+      - architect
+
+  - id: qwen3-coder-30b
+    file: Qwen3-Coder-30B-A3B-Instruct-UD-Q4_K_XL.gguf
+    profile: coder_qwen3
+    draft_file: draft/Qwen3-0.6B-Q8_0.gguf
+    args: "--spec-type draft-simple --spec-draft-n-max 5"
+    aliases:
+      - qwen3-coder
+      - coder
+      - coder2
+
+  - id: josiefied-qwen3-30b
+    file: Josiefied-Qwen3-30B-A3B-abliterated-v2.Q4_K_M.gguf
+    profile: qwen3_minp
+    draft_file: draft/Qwen3-0.6B-Q8_0.gguf
+    args: "--spec-type draft-simple --spec-draft-n-max 5"
+    aliases:
+      - josiefied-30b
+      - uncensored
+
+  # --- Семейство Gemma-4 ---
+  - id: gemma4-26b-analyst
+    file: gemma-4-26B-A4B-it-qat-UD-Q4_K_XL.gguf
+    profile: gemma_general
+    aliases:
+      - gemma4-26b
+      - analyst
+
+  - id: gemma4-12b-fast
+    file: gemma-4-12B-it-qat-UD-Q4_K_XL.gguf
+    profile: gemma_strict
+    aliases:
+      - gemma4-12b
+      - fast
+
+  # --- Дополнительные модели на диске ---
+  - id: muse-glimmer-30b
+    file: Muse-Glimmer-1.5-30B-FQ4-G256.gguf
+    profile: balanced
+    draft_file: draft/Muse-Glimmer-DFlash-43224.gguf
+    args: "--spec-type draft-dflash"
+    aliases:
+      - muse
+
+  - id: thomson-small
+    file: thomsonreuters_Thomson-1.0-Small-Q4_K_M.gguf
+    profile: architect
+    mmproj_file: mmproj-thomsonreuters_Thomson-1.0-Small-f16.gguf
+    aliases:
+      - thomson
